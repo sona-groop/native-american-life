@@ -9,7 +9,7 @@
 // { say, sound, pan, urgent }. When R.over is true the round is finished and
 // already recorded in the save (R.result tells what happened).
 "use strict";
-var VERSION = "1.5.0";
+var VERSION = "1.5.1";
 var LEVELS = 200;
 var GAMES = [
   { id: "match", name: "Matching Game", about: "Turn over cards and find the pairs: nations, people, homes, foods, tools and place names.", music: "harvest" },
@@ -537,16 +537,18 @@ function totalLevels(save) { return GAMES.reduce(function (s, g) { return s + le
 function testsPassed(save) { return TESTS.filter(function (t) { return save.tests[t.id] >= 70; }).length; }
 
 // ---- Daily quests ---------------------------------------------------------------------------
-// Each day has three: one for playing, one for a game of the day, and one for learning.
+// Each day has three small ones: one for playing, one for a game of the day, and one for learning.
 function questsFor(date) {
   var rng = makeRng(hashText("quests" + date)), g = pick(GAMES, rng);
-  var a = pick([["Finish 3 levels in any game", "levels", 3], ["Finish 5 levels in any game", "levels", 5], ["Earn 6 stars", "stars", 6], ["Earn 10 stars", "stars", 10], ["Play 3 different games", "games", 3]], rng);
-  var c = pick([["Read a story to the end", "story", 1], ["Read a topic in the culture library", "topic", 1], ["Read 2 topics in the culture library", "topic", 2], ["Finish a cooking lesson", "cook", 1], ["Hear 2 music lessons", "music", 2], ["Take a test", "test", 1]], rng);
-  return [a, ["Finish 2 levels of " + g.name, "game_" + g.id, 2], c].map(function (x) { return { text: x[0], stat: x[1], target: x[2], have: 0, done: false }; });
+  var a = pick([["Finish a level in any game", "levels", 1], ["Finish 2 levels in any game", "levels", 2], ["Earn a star", "stars", 1], ["Earn 2 stars", "stars", 2], ["Play any game", "games", 1]], rng);
+  var c = pick([["Read a story to the end", "story", 1], ["Read a topic in the culture library", "topic", 1], ["Finish a cooking lesson", "cook", 1], ["Hear a music lesson", "music", 1]], rng);
+  return [a, ["Finish a level of " + g.name, "game_" + g.id, 1], c].map(function (x) { return { text: x[0], stat: x[1], target: x[2], have: 0, done: false }; });
 }
 function dailyQuests(save, date) {
   date = date || todayString();
-  if (!save.daily || save.daily.date !== date) save.daily = { date: date, quests: questsFor(date), games: {}, allDone: false };
+  // Harder quests from before 1.5.1 are changed for easy ones, if nobody began them.
+  var old = save.daily && !save.daily.easy && save.daily.quests.every(function (q) { return !q.have && !q.done; });
+  if (!save.daily || save.daily.date !== date || old) save.daily = { date: date, easy: true, quests: questsFor(date), games: {}, allDone: false };
   return save.daily;
 }
 function questLine(g, i) { return (i + 1) + ". " + g.text + ": " + (g.done ? "done!" : Math.min(g.have, g.target) + " of " + g.target + " so far."); }
